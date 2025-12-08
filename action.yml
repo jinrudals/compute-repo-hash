@@ -21,6 +21,9 @@ outputs:
   state-hash:
     description: "SHA256 hash of the current state"
     value: ${{ steps.check.outputs.state_hash }}
+  cache-hit:
+    description: "Whether there was a cache hit for the state hash"
+    value: ${{ steps.cache-step.outputs.cache-hit }}
 
 branding:
   icon: hash
@@ -73,6 +76,7 @@ runs:
 
         echo "state_hash=$STATE_HASH" >> $GITHUB_OUTPUT
     - name: Cache state hash
+      id: cache-step
       if: ${{ inputs.cache_file != '' }}
       uses: actions/cache@v4
       with:
