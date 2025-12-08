@@ -12,6 +12,10 @@ inputs:
     description: "Default branch to use if not specified in repo (default: main)"
     required: false
     default: "main"
+  cache_file:
+    description: "Path to cache file for storing state hash"
+    required: false
+    default: ".state_hash"
 
 outputs:
   state-hash:
@@ -68,3 +72,9 @@ runs:
         echo "Computed state hash: $STATE_HASH"
 
         echo "state_hash=$STATE_HASH" >> $GITHUB_OUTPUT
+    - name: Cache state hash
+      if: ${{ inputs.cache_file != '' }}
+      uses: actions/cache@v4
+      with:
+        path: ${{ inputs.cache_file }}
+        key: state-hash-${{ steps.check.outputs.state_hash }}
