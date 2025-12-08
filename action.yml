@@ -32,6 +32,7 @@ runs:
       shell: bash
       run: |
         set -e
+        set -o pipefail
         
         PATH_TO_HASH="${{ inputs.path }}"
         ALGORITHM="${{ inputs.algorithm }}"
@@ -48,7 +49,9 @@ runs:
         esac
         
         # Change to the target directory
-        cd "$PATH_TO_HASH"
+        # Use absolute path to prevent directory traversal
+        TARGET_PATH=$(cd "$PATH_TO_HASH" && pwd)
+        cd "$TARGET_PATH"
         
         # Function to compute hash based on algorithm
         compute_hash() {
