@@ -1,0 +1,114 @@
+name: Test Action
+
+on:
+  push:
+    branches: [ main, copilot/** ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Test on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Test basic hash computation
+        id: basic-hash
+        uses: ./
+      
+      - name: Verify outputs exist
+        shell: bash
+        run: |
+          if [ -z "${{ steps.basic-hash.outputs.hash }}" ]; then
+            echo "Error: hash output is empty"
+            exit 1
+          fi
+          if [ -z "${{ steps.basic-hash.outputs.short-hash }}" ]; then
+            echo "Error: short-hash output is empty"
+            exit 1
+          fi
+          echo "✓ Hash: ${{ steps.basic-hash.outputs.hash }}"
+          echo "✓ Short hash: ${{ steps.basic-hash.outputs.short-hash }}"
+      
+      - name: Test SHA256 algorithm
+        id: sha256
+        uses: ./
+        with:
+          algorithm: sha256
+      
+      - name: Test SHA1 algorithm
+        id: sha1
+        uses: ./
+        with:
+          algorithm: sha1
+      
+      - name: Test MD5 algorithm
+        id: md5
+        uses: ./
+        with:
+          algorithm: md5
+      
+      - name: Verify different algorithms produce different hashes
+        shell: bash
+        run: |
+          echo "SHA256: ${{ steps.sha256.outputs.hash }}"
+          echo "SHA1: ${{ steps.sha1.outputs.hash }}"
+          echo "MD5: ${{ steps.md5.outputs.hash }}"
+          
+          # They should all be different
+          if [ "${{ steps.sha256.outputs.hash }}" = "${{ steps.sha1.outputs.hash }}" ]; then
+            echo "Error: SHA256 and SHA1 produced same hash"
+            exit 1
+          fi
+          echo "✓ Different algorithms produce different hashes"
+      
+      - name: Test with current directory
+        id: current-dir
+        uses: ./
+        with:
+          path: '.'
+      
+      - name: Test determinism - run twice
+        id: repeat-hash
+        uses: ./
+      
+      - name: Verify deterministic behavior
+        shell: bash
+        run: |
+          if [ "${{ steps.basic-hash.outputs.hash }}" != "${{ steps.repeat-hash.outputs.hash }}" ]; then
+            echo "Error: Same directory produced different hashes"
+            echo "First: ${{ steps.basic-hash.outputs.hash }}"
+            echo "Second: ${{ steps.repeat-hash.outputs.hash }}"
+            exit 1
+          fi
+          echo "✓ Hash computation is deterministic"
+      
+      - name: Test short hash length
+        shell: bash
+        run: |
+          SHORT_HASH="${{ steps.basic-hash.outputs.short-hash }}"
+          if [ ${#SHORT_HASH} -ne 8 ]; then
+            echo "Error: Short hash should be 8 characters, got ${#SHORT_HASH}"
+            exit 1
+          fi
+          echo "✓ Short hash is correct length (8 characters)"
+      
+      - name: Summary
+        shell: bash
+        run: |
+          echo "## Test Results ✅" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "All tests passed on ${{ matrix.os }}!" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Algorithm | Hash |" >> $GITHUB_STEP_SUMMARY
+          echo "|-----------|------|" >> $GITHUB_STEP_SUMMARY
+          echo "| SHA256 | \`${{ steps.sha256.outputs.short-hash }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| SHA1 | \`${{ steps.sha1.outputs.short-hash }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| MD5 | \`${{ steps.md5.outputs.short-hash }}\` |" >> $GITHUB_STEP_SUMMARY

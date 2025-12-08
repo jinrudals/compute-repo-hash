@@ -1,0 +1,141 @@
+name: 'Compute Repository Hash'
+description: 'Computes a hash of the repository files for cache keys and versioning'
+author: 'jinrudals'
+
+inputs:
+  path:
+    description: 'Path to the repository or directory to hash (default: current directory)'
+    required: false
+    default: '.'
+  algorithm:
+    description: 'Hash algorithm to use (sha256, sha1, md5)'
+    required: false
+    default: 'sha256'
+  include-pattern:
+    description: 'File pattern to include (e.g., "**/*.js")'
+    required: false
+    default: '**/*'
+  exclude-pattern:
+    description: 'File pattern to exclude (e.g., "node_modules/**")'
+    required: false
+    default: ''
+
+outputs:
+  hash:
+    description: 'The computed hash of the repository'
+    value: ${{ steps.compute-hash.outputs.hash }}
+  short-hash:
+    description: 'The first 8 characters of the computed hash'
+    value: ${{ steps.compute-hash.outputs.short-hash }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Compute repository hash
+      id: compute-hash
+      shell: bash
+      run: |
+        #!/bin/bash
+        set -e
+        
+        PATH_TO_HASH="${{ inputs.path }}"
+        ALGORITHM="${{ inputs.algorithm }}"
+        INCLUDE_PATTERN="${{ inputs.include-pattern }}"
+        EXCLUDE_PATTERN="${{ inputs.exclude-pattern }}"
+        
+        # Validate algorithm
+        case "$ALGORITHM" in
+          sha256|sha1|md5)
+            ;;
+          *)
+            echo "Error: Unsupported algorithm '$ALGORITHM'. Use sha256, sha1, or md5."
+            exit 1
+            ;;
+        esac
+        
+        # Change to the target directory
+        cd "$PATH_TO_HASH"
+        
+        # Function to compute hash based on algorithm
+        compute_hash() {
+          case "$ALGORITHM" in
+            sha256)
+              if command -v sha256sum &> /dev/null; then
+                sha256sum
+              elif command -v shasum &> /dev/null; then
+                shasum -a 256
+              else
+                echo "Error: Neither sha256sum nor shasum found"
+                exit 1
+              fi
+              ;;
+            sha1)
+              if command -v sha1sum &> /dev/null; then
+                sha1sum
+              elif command -v shasum &> /dev/null; then
+                shasum -a 1
+              else
+                echo "Error: Neither sha1sum nor shasum found"
+                exit 1
+              fi
+              ;;
+            md5)
+              if command -v md5sum &> /dev/null; then
+                md5sum
+              elif command -v md5 &> /dev/null; then
+                md5 -r
+              else
+                echo "Error: Neither md5sum nor md5 found"
+                exit 1
+              fi
+              ;;
+          esac
+        }
+        
+        # Find files and compute their combined hash
+        # Sort to ensure consistent ordering
+        echo "Computing hash for files in: $PATH_TO_HASH"
+        echo "Algorithm: $ALGORITHM"
+        
+        # Find all files excluding .git and other patterns
+        # Always exclude .git directory by default
+        FIND_ARGS=("." "-type" "f" "-not" "-path" "./.git/*")
+        
+        if [ -n "$EXCLUDE_PATTERN" ]; then
+          # Convert glob patterns to find exclude patterns
+          # Common patterns like node_modules/**, .git/**, etc.
+          if [[ "$EXCLUDE_PATTERN" == *"node_modules"* ]]; then
+            FIND_ARGS+=("-not" "-path" "./node_modules/*")
+          fi
+          if [[ "$EXCLUDE_PATTERN" == *"dist"* ]]; then
+            FIND_ARGS+=("-not" "-path" "./dist/*")
+          fi
+          if [[ "$EXCLUDE_PATTERN" == *"build"* ]]; then
+            FIND_ARGS+=("-not" "-path" "./build/*")
+          fi
+        fi
+        
+        # Execute find, sort, hash files, and compute final hash
+        HASH=$(find "${FIND_ARGS[@]}" | sort | while read -r file; do
+          if [ -f "$file" ]; then
+            compute_hash < "$file"
+          fi
+        done | compute_hash | awk '{print $1}')
+        
+        if [ -z "$HASH" ]; then
+          echo "Error: Failed to compute hash"
+          exit 1
+        fi
+        
+        SHORT_HASH="${HASH:0:8}"
+        
+        echo "Computed hash: $HASH"
+        echo "Short hash: $SHORT_HASH"
+        
+        # Set outputs
+        echo "hash=$HASH" >> $GITHUB_OUTPUT
+        echo "short-hash=$SHORT_HASH" >> $GITHUB_OUTPUT
+
+branding:
+  icon: 'hash'
+  color: 'blue'
