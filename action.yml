@@ -100,8 +100,9 @@ runs:
           # Parse comma-separated directory list and add exclusions
           IFS=',' read -ra DIRS <<< "$EXCLUDE_DIRS"
           for dir in "${DIRS[@]}"; do
-            # Trim whitespace
-            dir=$(echo "$dir" | xargs)
+            # Trim whitespace using parameter expansion
+            dir="${dir#"${dir%%[![:space:]]*}"}"
+            dir="${dir%"${dir##*[![:space:]]}"}"
             if [ -n "$dir" ]; then
               FIND_ARGS+=("-not" "-path" "./${dir}/*")
             fi
