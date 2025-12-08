@@ -25,7 +25,7 @@ jobs:
     steps:
       - name: Compute repository hash
         id: repo-hash
-        uses: jinrudals/compute-repo-hash@v1
+        uses: jinrudals/compute-repo-hash@v1.0.3
         with:
           repos: owner/repo1,owner/repo2
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -39,7 +39,7 @@ jobs:
 ```yaml
 - name: Compute repository hash with custom branches
   id: repo-hash
-  uses: jinrudals/compute-repo-hash@v1
+  uses: jinrudals/compute-repo-hash@v1.0.3
   with:
     repos: |
       owner/repo1::main
@@ -61,7 +61,7 @@ jobs:
     steps:
       - name: Compute dependency hash with caching
         id: dep-hash
-        uses: jinrudals/compute-repo-hash@v1.0.1
+        uses: jinrudals/compute-repo-hash@v1.0.3
         with:
           repos: |
             owner/dependency-repo::main
@@ -108,11 +108,11 @@ The hash changes automatically whenever dependencies are updated, invalidating t
 
 Examples:
 
-```
+```text
 owner/repo1,owner/repo2,owner/repo3
 ```
 
-```
+```text
 owner/repo1::main
 owner/repo2::develop
 owner/repo3::feature-branch
@@ -142,7 +142,7 @@ The action supports optional GitHub Actions caching to reduce API calls on repea
 ```yaml
 - name: Compute repository hash with caching
   id: repo-hash
-  uses: jinrudals/compute-repo-hash@v1
+  uses: jinrudals/compute-repo-hash@v1.0.3
   with:
     repos: owner/repo1,owner/repo2
     github-token: ${{ secrets.GITHUB_TOKEN }}
