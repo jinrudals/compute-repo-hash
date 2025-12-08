@@ -31,7 +31,6 @@ runs:
       id: compute-hash
       shell: bash
       run: |
-        #!/bin/bash
         set -e
         
         PATH_TO_HASH="${{ inputs.path }}"
@@ -126,9 +125,9 @@ runs:
         echo "Computed hash: $HASH"
         echo "Short hash: $SHORT_HASH"
         
-        # Set outputs
-        echo "hash=$HASH" >> $GITHUB_OUTPUT
-        echo "short-hash=$SHORT_HASH" >> $GITHUB_OUTPUT
+        # Set outputs with proper quoting
+        echo "hash=$HASH" >> "$GITHUB_OUTPUT"
+        echo "short-hash=$SHORT_HASH" >> "$GITHUB_OUTPUT"
 
 branding:
   icon: 'hash'
