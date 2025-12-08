@@ -9,6 +9,7 @@ A GitHub Action that checks for changes across multiple repositories and compute
 - ✅ Deterministic SHA256 hash computation
 - ✅ Flexible input parsing (comma or newline-separated)
 - ✅ Uses GitHub API with token authentication
+- ✅ Optional caching support to speed up repeated runs
 
 ## Usage
 
@@ -58,14 +59,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Compute dependency hash
+      - name: Compute dependency hash with caching
         id: dep-hash
-        uses: jinrudals/compute-repo-hash@v1
+        uses: jinrudals/compute-repo-hash@v1.0.1
         with:
           repos: |
             owner/dependency-repo::main
             owner/shared-lib::main
           github-token: ${{ secrets.GITHUB_TOKEN }}
+          cache_file: .dependency-hash
 
       - name: Restore build cache
         id: cache
@@ -96,6 +98,7 @@ The hash changes automatically whenever dependencies are updated, invalidating t
 | `repos` | ✅ Yes | Comma or newline-separated list of repositories to check. Format: `owner/repo` or `owner/repo::branch` | — |
 | `github-token` | ✅ Yes | GitHub token for API access (usually `${{ secrets.GITHUB_TOKEN }}`) | — |
 | `default_branch` | ❌ No | Default branch to use when not specified in repo format | `main` |
+| `cache_file` | ❌ No | Optional path to cache file for storing computed state hash. Enables GitHub Actions caching to speed up repeated runs | `.state_hash` |
 
 ### Repos Format
 
@@ -128,6 +131,29 @@ owner/repo3::feature-branch
 3. Concatenates all repository:SHA pairs
 4. Computes a SHA256 hash of the concatenated state
 5. Outputs the hash for use in subsequent steps
+6. (Optional) Caches the computed state hash for faster subsequent runs
+
+## Caching
+
+The action supports optional GitHub Actions caching to reduce API calls on repeated runs. When a `cache_file` is specified, the computed state hash is cached using the hash itself as the cache key.
+
+### Example with Caching
+
+```yaml
+- name: Compute repository hash with caching
+  id: repo-hash
+  uses: jinrudals/compute-repo-hash@v1
+  with:
+    repos: owner/repo1,owner/repo2
+    github-token: ${{ secrets.GITHUB_TOKEN }}
+    cache_file: .state_hash
+```
+
+**Benefits:**
+
+- Significantly faster on repeated runs (cache hit returns immediately)
+- Reduced GitHub API quota usage
+- Cache is automatically invalidated when repository state changes
 
 ## Use Cases
 
