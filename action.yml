@@ -1,5 +1,6 @@
 name: Check Repository Changes
 description: Check for changes in given repositories and compute state hash
+
 inputs:
   repos:
     description: "Comma-separated list of repos to check (format: owner/repo or owner/repo::branch)"
@@ -16,6 +17,11 @@ outputs:
   state-hash:
     description: "SHA256 hash of the current state"
     value: ${{ steps.check.outputs.state_hash }}
+
+branding:
+  icon: hash
+  color: blue
+
 runs:
   using: composite
   steps:
