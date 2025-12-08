@@ -102,7 +102,7 @@ runs:
           # Parse comma-separated directory list and add exclusions
           IFS=',' read -ra DIRS <<< "$EXCLUDE_DIRS"
           for dir in "${DIRS[@]}"; do
-            # Trim whitespace using parameter expansion
+            # Trim whitespace using parameter expansion (more robust than xargs)
             dir="${dir#"${dir%%[![:space:]]*}"}"
             dir="${dir%"${dir##*[![:space:]]}"}"
             if [ -n "$dir" ]; then
