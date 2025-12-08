@@ -11,12 +11,8 @@ inputs:
     description: 'Hash algorithm to use (sha256, sha1, md5)'
     required: false
     default: 'sha256'
-  include-pattern:
-    description: 'File pattern to include (e.g., "**/*.js")'
-    required: false
-    default: '**/*'
-  exclude-pattern:
-    description: 'File pattern to exclude (e.g., "node_modules/**")'
+  exclude-dirs:
+    description: 'Comma-separated list of directories to exclude (e.g., "node_modules,dist,build"). The .git directory is always excluded.'
     required: false
     default: ''
 
@@ -40,8 +36,7 @@ runs:
         
         PATH_TO_HASH="${{ inputs.path }}"
         ALGORITHM="${{ inputs.algorithm }}"
-        INCLUDE_PATTERN="${{ inputs.include-pattern }}"
-        EXCLUDE_PATTERN="${{ inputs.exclude-pattern }}"
+        EXCLUDE_DIRS="${{ inputs.exclude-dirs }}"
         
         # Validate algorithm
         case "$ALGORITHM" in
@@ -97,22 +92,20 @@ runs:
         echo "Computing hash for files in: $PATH_TO_HASH"
         echo "Algorithm: $ALGORITHM"
         
-        # Find all files excluding .git and other patterns
+        # Find all files excluding .git and other specified directories
         # Always exclude .git directory by default
         FIND_ARGS=("." "-type" "f" "-not" "-path" "./.git/*")
         
-        if [ -n "$EXCLUDE_PATTERN" ]; then
-          # Convert glob patterns to find exclude patterns
-          # Common patterns like node_modules/**, .git/**, etc.
-          if [[ "$EXCLUDE_PATTERN" == *"node_modules"* ]]; then
-            FIND_ARGS+=("-not" "-path" "./node_modules/*")
-          fi
-          if [[ "$EXCLUDE_PATTERN" == *"dist"* ]]; then
-            FIND_ARGS+=("-not" "-path" "./dist/*")
-          fi
-          if [[ "$EXCLUDE_PATTERN" == *"build"* ]]; then
-            FIND_ARGS+=("-not" "-path" "./build/*")
-          fi
+        if [ -n "$EXCLUDE_DIRS" ]; then
+          # Parse comma-separated directory list and add exclusions
+          IFS=',' read -ra DIRS <<< "$EXCLUDE_DIRS"
+          for dir in "${DIRS[@]}"; do
+            # Trim whitespace
+            dir=$(echo "$dir" | xargs)
+            if [ -n "$dir" ]; then
+              FIND_ARGS+=("-not" "-path" "./${dir}/*")
+            fi
+          done
         fi
         
         # Execute find, sort, hash files, and compute final hash

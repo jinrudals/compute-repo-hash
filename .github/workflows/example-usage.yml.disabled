@@ -1,0 +1,69 @@
+# Example: Using compute-repo-hash for cache keys
+
+name: Build with Smart Caching
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      # Compute hash of all files for cache key
+      - name: Compute repository hash
+        id: repo-hash
+        uses: jinrudals/compute-repo-hash@v1
+        with:
+          path: '.'
+          algorithm: 'sha256'
+      
+      # Cache node_modules based on repo hash
+      - name: Cache dependencies
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: deps-${{ runner.os }}-${{ steps.repo-hash.outputs.short-hash }}
+          restore-keys: |
+            deps-${{ runner.os }}-
+      
+      # Install dependencies only if cache miss
+      - name: Install dependencies
+        run: npm install
+      
+      # Compute hash of source files only
+      - name: Compute source hash
+        id: src-hash
+        uses: jinrudals/compute-repo-hash@v1
+        with:
+          path: './src'
+          algorithm: 'sha256'
+      
+      # Cache build output based on source hash
+      - name: Cache build
+        id: build-cache
+        uses: actions/cache@v4
+        with:
+          path: dist
+          key: build-${{ runner.os }}-${{ steps.src-hash.outputs.hash }}
+      
+      # Build only if source changed
+      - name: Build
+        if: steps.build-cache.outputs.cache-hit != 'true'
+        run: npm run build
+      
+      # Always run tests
+      - name: Test
+        run: npm test
+      
+      # Use hash in deployment
+      - name: Deploy
+        run: |
+          echo "Deploying version: ${{ steps.repo-hash.outputs.short-hash }}"
+          # Your deployment commands here

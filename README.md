@@ -56,7 +56,7 @@ Use the computed hash as a cache key:
 
 ### Advanced Example
 
-Compute hash for specific directories with exclusions:
+Compute hash excluding specific directories:
 
 ```yaml
 - name: Compute source hash
@@ -65,7 +65,7 @@ Compute hash for specific directories with exclusions:
   with:
     path: './src'
     algorithm: 'sha256'
-    exclude-pattern: 'node_modules/**'
+    exclude-dirs: 'node_modules,dist,build'
 ```
 
 ## Inputs
@@ -74,8 +74,7 @@ Compute hash for specific directories with exclusions:
 |-------|-------------|----------|---------|
 | `path` | Path to the repository or directory to hash | No | `.` (current directory) |
 | `algorithm` | Hash algorithm to use (`sha256`, `sha1`, `md5`) | No | `sha256` |
-| `include-pattern` | File pattern to include (e.g., `**/*.js`) | No | `**/*` (all files) |
-| `exclude-pattern` | File pattern to exclude (e.g., `node_modules/**`) | No | `''` (none) |
+| `exclude-dirs` | Comma-separated list of directories to exclude (e.g., `node_modules,dist,build`). The `.git` directory is always excluded. | No | `''` (none) |
 
 ## Outputs
 
@@ -88,11 +87,10 @@ Compute hash for specific directories with exclusions:
 
 The action:
 1. Traverses the specified directory
-2. Finds all files matching the include pattern
-3. Excludes files matching the exclude pattern (and always excludes `.git/`)
-4. Sorts files by path for deterministic ordering
-5. Computes hash of each file's contents
-6. Combines all file hashes into a single repository hash
+2. Finds all files (excluding `.git/` and any specified directories)
+3. Sorts files by path for deterministic ordering
+4. Computes hash of each file's contents
+5. Combines all file hashes into a single repository hash
 
 This ensures that the same set of files with the same contents always produces the same hash, making it perfect for cache keys and versioning.
 
