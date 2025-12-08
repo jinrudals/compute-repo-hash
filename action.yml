@@ -1,0 +1,64 @@
+name: Check Repository Changes
+description: Check for changes in given repositories and compute state hash
+inputs:
+  repos:
+    description: "Comma-separated list of repos to check (format: owner/repo or owner/repo::branch)"
+    required: true
+  github-token:
+    description: "GitHub token for API access"
+    required: true
+  default_branch:
+    description: "Default branch to use if not specified in repo (default: main)"
+    required: false
+    default: "main"
+
+outputs:
+  state-hash:
+    description: "SHA256 hash of the current state"
+    value: ${{ steps.check.outputs.state_hash }}
+runs:
+  using: composite
+  steps:
+    - name: Check for changes in BSP repos
+      id: check
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      shell: bash
+      run: |
+        # Convert input to array, handling both comma and newline separated values
+        REPOS_INPUT="${{ inputs.repos }}"
+        REPOS=()
+
+        # Replace newlines with commas, then split by comma
+        while IFS=',' read -ra ITEMS; do
+          for item in "${ITEMS[@]}"; do
+            item=$(echo "$item" | xargs)  # Trim whitespace
+            if [ -n "$item" ]; then
+              REPOS+=("$item")
+            fi
+          done
+        done <<< "$(echo "$REPOS_INPUT" | tr '\n' ',')"
+
+        NEW_STATE=""
+        echo "Checking for changes in given repositories..."
+
+        for entry in "${REPOS[@]}"; do
+          if [[ "$entry" == *"::"* ]]; then
+            REPO_NAME="${entry%%::*}"
+            BRANCH_NAME="${entry##*::}"
+          else
+            REPO_NAME="${entry}"
+            BRANCH_NAME="${{ inputs.default_branch }}"
+          fi
+
+          echo "Checking SHA for $REPO_NAME on branch $BRANCH_NAME"
+          LATEST_SHA=$(gh api repos/$REPO_NAME/commits/$BRANCH_NAME --jq '.sha')
+
+          echo "Latest SHA for $REPO_NAME is $LATEST_SHA"
+          NEW_STATE+="$REPO_NAME:$LATEST_SHA;"
+        done
+
+        STATE_HASH=$(echo -n "$NEW_STATE" | sha256sum | awk '{print $1}')
+        echo "Computed state hash: $STATE_HASH"
+
+        echo "state_hash=$STATE_HASH" >> $GITHUB_OUTPUT
