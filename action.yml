@@ -36,10 +36,12 @@ runs:
       id: check
       env:
         GH_TOKEN: ${{ inputs.github-token }}
+        REPOS_INPUT: ${{ inputs.repos }}
+        DEFAULT_BRANCH: ${{ inputs.default_branch }}
+        CACHE_FILE: ${{ inputs.cache_file }}
       shell: bash
       run: |
         # Convert input to array, handling both comma and newline separated values
-        REPOS_INPUT="${{ inputs.repos }}"
         REPOS=()
 
         # Replace newlines with commas, then split by comma
@@ -61,11 +63,11 @@ runs:
             BRANCH_NAME="${entry##*::}"
           else
             REPO_NAME="${entry}"
-            BRANCH_NAME="${{ inputs.default_branch }}"
+            BRANCH_NAME="$DEFAULT_BRANCH"
           fi
 
           echo "Checking SHA for $REPO_NAME on branch $BRANCH_NAME"
-          LATEST_SHA=$(gh api repos/$REPO_NAME/commits/$BRANCH_NAME --jq '.sha')
+          LATEST_SHA=$(gh api "repos/$REPO_NAME/commits/$BRANCH_NAME" --jq '.sha')
 
           echo "Latest SHA for $REPO_NAME is $LATEST_SHA"
           NEW_STATE+="$REPO_NAME:$LATEST_SHA;"
@@ -75,6 +77,11 @@ runs:
         echo "Computed state hash: $STATE_HASH"
 
         echo "state_hash=$STATE_HASH" >> $GITHUB_OUTPUT
+
+        if [[ -n "$CACHE_FILE" ]]; then
+          mkdir -p "$(dirname "$CACHE_FILE")"
+          printf '%s\n' "$STATE_HASH" > "$CACHE_FILE"
+        fi
     - name: Cache state hash
       id: cache-step
       if: ${{ inputs.cache_file != '' }}
