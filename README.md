@@ -9,7 +9,7 @@ A GitHub Action that checks for changes across multiple repositories and compute
 - ✅ Deterministic SHA256 hash computation
 - ✅ Flexible input parsing (comma or newline-separated)
 - ✅ Uses GitHub API with token authentication
-- ✅ Optional caching support to speed up repeated runs
+- ✅ Optional cache-backed detection of previously seen repository states
 
 ## Usage
 
@@ -98,7 +98,7 @@ The hash changes automatically whenever dependencies are updated, invalidating t
 | `repos` | ✅ Yes | Comma or newline-separated list of repositories to check. Format: `owner/repo` or `owner/repo::branch` | — |
 | `github-token` | ✅ Yes | GitHub token for API access (usually `${{ secrets.GITHUB_TOKEN }}`) | — |
 | `default_branch` | ❌ No | Default branch to use when not specified in repo format | `main` |
-| `cache_file` | ❌ No | Optional path to cache file for storing computed state hash. Enables GitHub Actions caching to speed up repeated runs | `.state_hash` |
+| `cache_file` | ❌ No | Path for the state-hash marker file. Enables the `cache-hit` output; set to an empty string to disable it | `.state_hash` |
 
 ### Repos Format
 
@@ -123,6 +123,7 @@ owner/repo3::feature-branch
 | Output | Description |
 |--------|-------------|
 | `state-hash` | SHA256 hash of the repository state (concatenation of all repo:sha pairs) |
+| `cache-hit` | `true` when this exact repository state hash was cached previously; empty if caching is disabled |
 
 ## How It Works
 
@@ -131,11 +132,13 @@ owner/repo3::feature-branch
 3. Concatenates all repository:SHA pairs
 4. Computes a SHA256 hash of the concatenated state
 5. Outputs the hash for use in subsequent steps
-6. (Optional) Caches the computed state hash for faster subsequent runs
+6. (Optional) Caches the computed state hash so workflows can detect previously seen states
 
 ## Caching
 
-The action supports optional GitHub Actions caching to reduce API calls on repeated runs. When a `cache_file` is specified, the computed state hash is cached using the hash itself as the cache key.
+The action supports optional GitHub Actions caching to report whether the current repository state has been seen before. When a `cache_file` is specified, it writes a marker containing the computed hash and caches that file using the hash as the cache key.
+
+The action still fetches each repository's current commit SHA on every run to calculate the hash, so this cache does not reduce API calls. Use the `cache-hit` output to skip downstream work when the same state has already been processed.
 
 ### Example with Caching
 
@@ -151,9 +154,8 @@ The action supports optional GitHub Actions caching to reduce API calls on repea
 
 **Benefits:**
 
-- Significantly faster on repeated runs (cache hit returns immediately)
-- Reduced GitHub API quota usage
-- Cache is automatically invalidated when repository state changes
+- Detects when the exact same repository state has been processed before
+- A changed state hash uses a different cache key
 
 ## Use Cases
 
